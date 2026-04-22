@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Portable NPWT Device — 3D Assembly Viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%231a4d8f'/%3E%3Ctext x='50' y='58' font-size='52' fill='%23ffffff' text-anchor='middle' font-family='DM Sans, sans-serif'%3EN%3C/text%3E%3C/svg%3E"/>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#f5f4f0;
+    --panel:#ffffff;
+    --border:#e2e0d8;
+    --text:#1a1916;
+    --muted:#7a7870;
+    --accent:#1a4d8f;
+    --accent2:#c9501a;
+    --mono:'DM Mono',monospace;
+    --sans:'DM Sans',sans-serif;
+  }
+  body{
+    background:var(--bg);
+    font-family:var(--sans);
+    color:var(--text);
+    height:100vh;
+    display:grid;
+    grid-template-columns:280px 1fr;
+    grid-template-rows:56px 1fr;
+    overflow:hidden;
+  }
+
+  /* HEADER */
+  header{
+    grid-column:1/-1;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 24px;
+  }
+  .logo{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:var(--mono);
+    font-size:13px;
+    font-weight:500;
+    letter-spacing:0.04em;
+    color:var(--text);
+  }
+  .logo-dot{
+    width:8px;height:8px;
+    border-radius:50%;
+    background:var(--accent);
+  }
+  .header-meta{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:0.06em;
+  }
+
+  /* SIDEBAR */
+  aside{
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    overflow-y:auto;
+    padding:20px 0;
+  }
+  .sidebar-section{
+    padding:0 20px;
+    margin-bottom:24px;
+  }
+  .sidebar-label{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:500;
+    letter-spacing:0.12em;
+    color:var(--muted);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+
+  /* PARTS LIST */
+  .part-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:7px 10px;
+    border-radius:6px;
+    cursor:pointer;
+    transition:background 0.15s;
+    margin-bottom:2px;
+    border:1px solid transparent;
+  }
+  .part-item:hover{background:#f0efe9}
+  .part-item.active{background:#eef3fa;border-color:#b5cef0}
+  .part-num{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:500;
+    width:18px;height:18px;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;
+    flex-shrink:0;
+  }
+  .part-name{font-size:12.5px;font-weight:400;color:var(--text);flex:1}
+  .part-mat{font-family:var(--mono);font-size:10px;color:var(--muted)}
+
+  /* CONTROLS */
+  .control-row{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-bottom:12px;
+  }
+  .control-label{
+    font-size:11.5px;
+    color:var(--muted);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .control-val{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text);
+  }
+  input[type=range]{
+    width:100%;
+    height:2px;
+    -webkit-appearance:none;
+    background:var(--border);
+    border-radius:2px;
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:14px;height:14px;
+    border-radius:50%;
+    background:var(--accent);
+    cursor:pointer;
+    border:2px solid #fff;
+    box-shadow:0 0 0 1px var(--accent);
+  }
+
+  /* TOGGLE BUTTONS */
+  .btn-group{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{
+    font-family:var(--mono);
+    font-size:10.5px;
+    padding:5px 10px;
+    border-radius:5px;
+    border:1px solid var(--border);
+    background:transparent;
+    cursor:pointer;
+    color:var(--text);
+    transition:all 0.15s;
+    letter-spacing:0.03em;
+  }
+  .btn:hover{background:var(--bg)}
+  .btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* INFO CARD */
+  .info-card{
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px;
+    font-size:12px;
+    line-height:1.6;
+  }
+  .info-card h4{
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:500;
+    color:var(--accent);
+    letter-spacing:0.06em;
+    margin-bottom:6px;
+  }
+  .info-card p{color:var(--muted);font-size:11.5px}
+  .info-dim{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--text);
+    margin-top:6px;
+    padding-top:6px;
+    border-top:1px solid var(--border);
+  }
+
+  /* CANVAS AREA */
+  main{
+    position:relative;
+    overflow:hidden;
+  }
+  #canvas-container{
+    width:100%;
+    height:100%;
+  }
+  canvas{display:block}
+
+  /* OVERLAY HUD */
+  .hud{
+    position:absolute;
+    bottom:20px;
+    right:20px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    align-items:flex-end;
+  }
+  .hud-pill{
+    background:rgba(255,255,255,0.92);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:5px 12px;
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--muted);
+    letter-spacing:0.04em;
+  }
+  .hud-actions{
+    position:absolute;
+    top:16px;
+    right:16px;
+    display:flex;
+    gap:8px;
+  }
+  .hud-btn{
+    background:rgba(255,255,255,0.92);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:7px 14px;
+    font-family:var(--mono);
+    font-size:11px;
+    cursor:pointer;
+    color:var(--text);
+    transition:all 0.15s;
+  }
+  .hud-btn:hover{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+  .hud-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* PART TOOLTIP */
+  #tooltip{
+    position:absolute;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 14px;
+    font-size:12px;
+    pointer-events:none;
+    display:none;
+    max-width:200px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.08);
+  }
+  #tooltip h5{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--accent);
+    margin-bottom:4px;
+  }
+  #tooltip p{font-size:11.5px;color:var(--muted);line-height:1.5}
+
+  /* SCROLLBAR */
+  aside::-webkit-scrollbar{width:4px}
+  aside::-webkit-scrollbar-track{background:transparent}
+  aside::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Portable NPWT Device — 3D Assembly Viewer
+  </div>
+  <div class="header-meta">Rev. 01 &nbsp;·&nbsp; 7 components &nbsp;·&nbsp; Patent concept</div>
+</header>
+
+<aside>
+  <!-- PARTS LIST -->
+  <div class="sidebar-section">
+    <div class="sidebar-label">Components</div>
+    <div id="parts-list"></div>
+  </div>
+
+  <!-- DISPLAY MODE -->
+  <div class="sidebar-section">
+    <div class="sidebar-label">View mode</div>
+    <div class="btn-group">
+      <button class="btn active" id="btn-exploded" onclick="setMode('exploded')">Exploded</button>
+      <button class="btn" id="btn-assembled" onclick="setMode('assembled')">Assembled</button>
+    </div>
+  </div>
+
+  <!-- EXPLODE SLIDER -->
+  <div class="sidebar-section" id="explode-controls">
+    <div class="sidebar-label">Explode factor</div>
+    <div class="control-row">
+      <div class="control-label">
+        <span>Separation</span>
+        <span class="control-val" id="explode-val">100%</span>
+      </div>
+      <input type="range" min="0" max="100" value="100" id="explode-slider" oninput="updateExplode(this.value)"/>
+    </div>
+  </div>
+
+  <!-- ROTATION -->
+  <div class="sidebar-section">
+    <div class="sidebar-label">Auto-rotate</div>
+    <div class="btn-group">
+      <button class="btn active" id="btn-rotate" onclick="toggleRotate()">On</button>
+      <button class="btn" id="btn-norotate" onclick="toggleRotate()">Off</button>
+    </div>
+  </div>
+
+  <!-- SELECTED PART INFO -->
+  <div class="sidebar-section">
+    <div class="sidebar-label">Selected part</div>
+    <div class="info-card" id="part-info">
+      <h4>— no selection —</h4>
+      <p>Click any component in the 3D view or in the list above to inspect its specifications.</p>
+    </div>
+  </div>
+
+  <!-- PRESSURE INDICATOR -->
+  <div class="sidebar-section">
+    <div class="sidebar-label">Vacuum pressure</div>
+    <div class="control-row">
+      <div class="control-label">
+        <span>Target range</span>
+        <span class="control-val" id="pressure-val">−125 mmHg</span>
+      </div>
+      <input type="range" min="80" max="125" value="125" id="pressure-slider"
+        oninput="document.getElementById('pressure-val').textContent='−'+this.value+' mmHg'"/>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <div id="canvas-container"></div>
+  <div id="tooltip"><h5 id="tt-name"></h5><p id="tt-desc"></p></div>
+  <div class="hud-actions">
+    <button class="hud-btn" onclick="resetCamera()">Reset view</button>
+    <button class="hud-btn primary" onclick="screenshotHint()">Export PNG</button>
+  </div>
+  <div class="hud">
+    <div class="hud-pill">Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Click part to inspect</div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+const PARTS = [
+  {
+    id:1, name:'Acrylic housing box', mat:'PMMA transparent',
+    color:0x7ab8f0, opacity:0.35, transparent:true,
+    dims:'200 × 70 × 70 mm · wall 4 mm',
+    desc:'Transparent acrylic enclosure with guide rails, longitudinal slot and locking notch for plunger.',
+    dotColor:'#7ab8f0'
+  },
+  {
+    id:2, name:'Syringe barrel', mat:'Polypropylene',
+    color:0xe8e8e8, opacity:0.55, transparent:true,
+    dims:'OD 28 mm · L 180 mm · 60 mL',
+    desc:'Standard 60 mL catheter-tip Luer-lock syringe. Creates and holds vacuum when plunger is retracted.',
+    dotColor:'#cccccc'
+  },
+  {
+    id:3, name:'Plunger + T-bar', mat:'Polypropylene',
+    color:0x9ab8d8, opacity:1, transparent:false,
+    dims:'Rod ø8 mm · L 160 mm · T-bar 50 mm',
+    desc:'Syringe plunger with extended T-bar handle that protrudes through the acrylic slot and locks into the notch.',
+    dotColor:'#9ab8d8'
+  },
+  {
+    id:4, name:'PE cannula tube', mat:'Polyethylene',
+    color:0xb0b8b0, opacity:0.7, transparent:true,
+    dims:'OD 6 mm · ID 4 mm · L 400 mm',
+    desc:'Flexible nasogastric-grade polyethylene tubing connecting syringe to wound dressing.',
+    dotColor:'#b0b8b0'
+  },
+  {
+    id:5, name:'Roller clamp', mat:'ABS plastic',
+    color:0xe8821a, opacity:1, transparent:false,
+    dims:'30 × 18 × 22 mm · bore ø7 mm',
+    desc:'Thoracic-drainage style roller clamp. Closes to isolate vacuum during syringe exchange.',
+    dotColor:'#e8821a'
+  },
+  {
+    id:6, name:'Wound connector', mat:'Medical polyurethane',
+    color:0x8a9090, opacity:1, transparent:false,
+    dims:'Flange ø30 mm · barb ø6 mm · H 15 mm',
+    desc:'Perforated adapter connecting cannula to foam dressing. 7 × 2 mm holes distribute negative pressure.',
+    dotColor:'#8a9090'
+  },
+  {
+    id:7, name:'PU foam dressing', mat:'Reticulated PU foam',
+    color:0x88c870, opacity:1, transparent:false,
+    dims:'80 × 60 mm ellipse · 20 mm thick',
+    desc:'Open-cell reticulated polyurethane foam (400–600 µm pore). Placed directly on wound bed.',
+    dotColor:'#88c870'
+  }
+];
+
+let scene, camera, renderer, raycaster, mouse;
+let meshes = [];
+let explodedPositions = [], assembledPositions = [];
+let currentMode = 'exploded';
+let autoRotate = true;
+let selectedPart = null;
+let animating = false, animProgress = 1;
+let animFrom = [], animTo = [];
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf5f4f0);
+
+  const container = document.getElementById('canvas-container');
+  const w = container.clientWidth, h = container.clientHeight;
+  camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 2000);
+  camera.position.set(350, 280, 350);
+  camera.lookAt(0, 60, 0);
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(w, h);
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+  scene.add(ambient);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight.position.set(200, 300, 200);
+  dirLight.castShadow = true;
+  scene.add(dirLight);
+  const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.4);
+  fillLight.position.set(-150, 100, -100);
+  scene.add(fillLight);
+
+  raycaster = new THREE.Raycaster();
+  mouse = new THREE.Vector2();
+  setupOrbitControls();
+
+  buildParts();
+  buildPartsUI();
+
+  window.addEventListener('resize', onResize);
+  renderer.domElement.addEventListener('mousemove', onMouseMove);
+  renderer.domElement.addEventListener('click', onMouseClick);
+
+  animate();
+}
+
+let isDragging=false, prevMX=0, prevMY=0;
+let orbitTheta=Math.PI/4, orbitPhi=Math.PI/3.5, orbitRadius=500;
+let orbitTarget=new THREE.Vector3(0,60,0);
+
+function setupOrbitControls(){
+  const el=renderer.domElement;
+  el.addEventListener('mousedown',e=>{isDragging=true;prevMX=e.clientX;prevMY=e.clientY});
+  el.addEventListener('mouseup',()=>isDragging=false);
+  el.addEventListener('mouseleave',()=>isDragging=false);
+  el.addEventListener('mousemove',e=>{
+    if(!isDragging)return;
+    const dx=e.clientX-prevMX, dy=e.clientY-prevMY;
+    orbitTheta-=dx*0.008;
+    orbitPhi=Math.max(0.15,Math.min(Math.PI/2.1,orbitPhi+dy*0.008));
+    prevMX=e.clientX;prevMY=e.clientY;
+    updateCamera();
+  });
+  el.addEventListener('wheel',e=>{
+    orbitRadius=Math.max(150,Math.min(900,orbitRadius+e.deltaY*0.5));
+    updateCamera();
+    e.preventDefault();
+  },{passive:false});
+}
+function updateCamera(){
+  camera.position.x=orbitTarget.x+orbitRadius*Math.sin(orbitPhi)*Math.sin(orbitTheta);
+  camera.position.y=orbitTarget.y+orbitRadius*Math.cos(orbitPhi);
+  camera.position.z=orbitTarget.z+orbitRadius*Math.sin(orbitPhi)*Math.cos(orbitTheta);
+  camera.lookAt(orbitTarget);
+}
+
+function makeMat(p){
+  return new THREE.MeshPhongMaterial({
+    color:p.color,
+    transparent:p.transparent,
+    opacity:p.opacity,
+    shininess:p.transparent?80:30,
+    side:THREE.DoubleSide
+  });
+}
+
+function buildParts(){
+  const p1 = PARTS[0];
+  const g1a = new THREE.BoxGeometry(200,70,70);
+  const m1 = makeMat(p1);
+  const box = new THREE.Mesh(g1a,m1);
+  const edgesGeo = new THREE.EdgesGeometry(g1a);
+  const edgesMat = new THREE.LineBasicMaterial({color:0x1a4d8f,linewidth:1.5});
+  const edges = new THREE.LineSegments(edgesGeo,edgesMat);
+  box.add(edges);
+  box.userData={partIdx:0};
+  meshes.push(box);
+
+  const slotGeo = new THREE.BoxGeometry(90,3,6);
+  const slotMat = new THREE.MeshPhongMaterial({color:0x1a4d8f,opacity:0.8,transparent:true});
+  const slot = new THREE.Mesh(slotGeo,slotMat);
+  slot.position.set(-10,36,0);
+  box.add(slot);
+
+  for(const sx of[-27,27]){
+    const railGeo=new THREE.BoxGeometry(180,4,4);
+    const railMat=new THREE.MeshPhongMaterial({color:0x4080c0,opacity:0.5,transparent:true});
+    const rail=new THREE.Mesh(railGeo,railMat);
+    rail.position.set(0,-31,sx);
+    box.add(rail);
+  }
+
+  const p2=PARTS[1];
+  const cylGeo=new THREE.CylinderGeometry(14,14,180,32,1,false);
+  const syringe=new THREE.Mesh(cylGeo,makeMat(p2));
+  syringe.rotation.z=Math.PI/2;
+  syringe.userData={partIdx:1};
+  const nozzleGeo=new THREE.CylinderGeometry(5,8,14,16);
+  const nozzle=new THREE.Mesh(nozzleGeo,makeMat(p2));
+  nozzle.rotation.z=Math.PI/2;
+  nozzle.position.x=97;
+  syringe.add(nozzle);
+  for(const sz of[-1,1]){
+    const gripGeo=new THREE.BoxGeometry(4,8,15);
+    const grip=new THREE.Mesh(gripGeo,makeMat(p2));
+    grip.position.set(-88,0,sz*14);
+    syringe.add(grip);
+  }
+  for(let i=0;i<10;i++){
+    const rGeo=new THREE.TorusGeometry(14.5,0.5,8,32);
+    const rMat=new THREE.MeshPhongMaterial({color:0x888888,opacity:0.6,transparent:true});
+    const ring=new THREE.Mesh(rGeo,rMat);
+    ring.rotation.y=Math.PI/2;
+    ring.position.x=-75+i*14;
+    syringe.add(ring);
+  }
+  meshes.push(syringe);
+
+  const p3=PARTS[2];
+  const plungerGroup=new THREE.Group();
+  plungerGroup.userData={partIdx:2};
+  const rodGeo=new THREE.CylinderGeometry(4,4,160,16);
+  const rod=new THREE.Mesh(rodGeo,makeMat(p3));
+  rod.rotation.z=Math.PI/2;
+  plungerGroup.add(rod);
+  const tipGeo=new THREE.CylinderGeometry(11.5,12,12,32);
+  const tipMat=new THREE.MeshPhongMaterial({color:0x607090});
+  const tip=new THREE.Mesh(tipGeo,tipMat);
+  tip.rotation.z=Math.PI/2;
+  tip.position.x=60;
+  plungerGroup.add(tip);
+  const tbarGeo=new THREE.BoxGeometry(6,8,50);
+  const tbar=new THREE.Mesh(tbarGeo,new THREE.MeshPhongMaterial({color:0x2a4060}));
+  tbar.position.x=-78;
+  plungerGroup.add(tbar);
+  meshes.push(plungerGroup);
+
+  const p4=PARTS[3];
+  const tubeGroup=new THREE.Group();
+  tubeGroup.userData={partIdx:3};
+  const hGeo=new THREE.CylinderGeometry(3,3,50,12);
+  const hTube=new THREE.Mesh(hGeo,makeMat(p4));
+  hTube.rotation.z=Math.PI/2;
+  hTube.position.set(25,0,0);
+  tubeGroup.add(hTube);
+  const bendGeo=new THREE.TorusGeometry(12,3,12,16,Math.PI/2);
+  const bend=new THREE.Mesh(bendGeo,makeMat(p4));
+  bend.position.set(50,-12,0);
+  bend.rotation.z=Math.PI;
+  tubeGroup.add(bend);
+  const vGeo=new THREE.CylinderGeometry(3,3,200,12);
+  const vTube=new THREE.Mesh(vGeo,makeMat(p4));
+  vTube.position.set(62,-112,0);
+  tubeGroup.add(vTube);
+  meshes.push(tubeGroup);
+
+  const p5=PARTS[4];
+  const clampGroup=new THREE.Group();
+  clampGroup.userData={partIdx:4};
+  const clampGeo=new THREE.BoxGeometry(30,22,18);
+  const clamp=new THREE.Mesh(clampGeo,makeMat(p5));
+  clampGroup.add(clamp);
+  const wheelGeo=new THREE.CylinderGeometry(7,7,16,24);
+  const wheel=new THREE.Mesh(wheelGeo,new THREE.MeshPhongMaterial({color:0xc06010}));
+  wheel.rotation.z=Math.PI/2;
+  clampGroup.add(wheel);
+  const boreGeo=new THREE.CylinderGeometry(3.5,3.5,32,16);
+  const boreMat=new THREE.MeshPhongMaterial({color:0x2a1a00,opacity:0.5,transparent:true});
+  const bore=new THREE.Mesh(boreGeo,boreMat);
+  bore.rotation.x=Math.PI/2;
+  clampGroup.add(bore);
+  meshes.push(clampGroup);
+
+  const p6=PARTS[5];
+  const connGroup=new THREE.Group();
+  connGroup.userData={partIdx:5};
+  const flangeGeo=new THREE.CylinderGeometry(15,15,3,32);
+  const flange=new THREE.Mesh(flangeGeo,makeMat(p6));
+  connGroup.add(flange);
+  const barbGeo=new THREE.CylinderGeometry(3,3,12,16);
+  const barb=new THREE.Mesh(barbGeo,makeMat(p6));
+  barb.position.y=7.5;
+  connGroup.add(barb);
+  for(let i=0;i<7;i++){
+    const ang=i*(Math.PI*2/7);
+    const holeGeo=new THREE.CylinderGeometry(1,1,4,8);
+    const holeMat=new THREE.MeshPhongMaterial({color:0x222222});
+    const hole=new THREE.Mesh(holeGeo,holeMat);
+    hole.position.set(Math.cos(ang)*10,-1.5,Math.sin(ang)*10);
+    connGroup.add(hole);
+  }
+  meshes.push(connGroup);
+
+  const p7=PARTS[6];
+  const foamGroup=new THREE.Group();
+  foamGroup.userData={partIdx:6};
+  const foamGeo=new THREE.SphereGeometry(1,24,16);
+  const foam=new THREE.Mesh(foamGeo,new THREE.MeshPhongMaterial({
+    color:0x88c870,roughness:1,shininess:0
+  }));
+  foam.scale.set(40,10,30);
+  foamGroup.add(foam);
+  for(let i=0;i<12;i++){
+    const bx=(Math.random()-0.5)*60;
+    const bz=(Math.random()-0.5)*45;
+    if(bx*bx/1600+bz*bz/900>0.85)continue;
+    const bGeo=new THREE.SphereGeometry(2+Math.random()*2,6,6);
+    const b=new THREE.Mesh(bGeo,new THREE.MeshPhongMaterial({color:0x70b058,shininess:0}));
+    b.position.set(bx,10,bz);
+    foamGroup.add(b);
+  }
+  meshes.push(foamGroup);
+
+  assembledPositions = [
+    new THREE.Vector3(0,   0,  0),
+    new THREE.Vector3(0,   0,  0),
+    new THREE.Vector3(-20, 0,  0),
+    new THREE.Vector3(100, 0,  0),
+    new THREE.Vector3(100,-90, 0),
+    new THREE.Vector3(100,-210,0),
+    new THREE.Vector3(100,-230,0),
+  ];
+
+  explodedPositions = [
+    new THREE.Vector3(0,   160, 0),
+    new THREE.Vector3(0,   60,  0),
+    new THREE.Vector3(0,  -10,  0),
+    new THREE.Vector3(120, 60,  0),
+    new THREE.Vector3(120,-20,  0),
+    new THREE.Vector3(120,-120, 0),
+    new THREE.Vector3(120,-200, 0),
+  ];
+
+  meshes.forEach((m,i)=>{
+    m.position.copy(explodedPositions[i]);
+    scene.add(m);
+  });
+
+  const gridHelper=new THREE.GridHelper(600,20,0xccccbc,0xddddce);
+  gridHelper.position.y=-230;
+  scene.add(gridHelper);
+}
+
+function setMode(mode){
+  currentMode=mode;
+  animFrom=meshes.map(m=>m.position.clone());
+  animTo = mode==='exploded'
+    ? explodedPositions.map(p=>p.clone())
+    : assembledPositions.map(p=>p.clone());
+  animating=true;
+  animProgress=0;
+
+  document.getElementById('btn-exploded').classList.toggle('active',mode==='exploded');
+  document.getElementById('btn-assembled').classList.toggle('active',mode==='assembled');
+}
+
+function updateExplode(val){
+  document.getElementById('explode-val').textContent=val+'%';
+  const t=val/100;
+  meshes.forEach((m,i)=>{
+    m.position.lerpVectors(assembledPositions[i],explodedPositions[i],t);
+  });
+}
+
+function buildPartsUI(){
+  const list=document.getElementById('parts-list');
+  PARTS.forEach((p,i)=>{
+    const div=document.createElement('div');
+    div.className='part-item';
+    div.id='part-item-'+i;
+    div.innerHTML=`
+      <div class="part-num" style="background:${p.dotColor}">${p.id}</div>
+      <div style="flex:1">
+        <div class="part-name">${p.name}</div>
+        <div class="part-mat">${p.mat}</div>
+      </div>
+    `;
+    div.onclick=()=>selectPart(i);
+    list.appendChild(div);
+  });
+}
+
+function selectPart(idx){
+  selectedPart=idx;
+  document.querySelectorAll('.part-item').forEach((el,i)=>{
+    el.classList.toggle('active',i===idx);
+  });
+  meshes.forEach((m,i)=>{
+    const mat=m.material;
+    if(mat){mat.emissive=new THREE.Color(i===idx?0x112244:0x000000)}
+    m.traverse(child=>{
+      if(child.material&&child!==m){
+        child.material.emissive=new THREE.Color(i===idx?0x112244:0x000000);
+      }
+    });
+  });
+  const p=PARTS[idx];
+  document.getElementById('part-info').innerHTML=`
+    <h4>Part ${p.id} — ${p.name}</h4>
+    <p>${p.desc}</p>
+    <div class="info-dim">${p.dims}</div>
+  `;
+}
+
+function onMouseMove(e){
+  const rect=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+
+  raycaster.setFromCamera(mouse,camera);
+  const hits=[];
+  meshes.forEach((m,i)=>{
+    m.traverse(child=>{
+      if(child.isMesh){
+        const res=raycaster.intersectObject(child);
+        if(res.length)hits.push({idx:i,dist:res[0].distance});
+      }
+    });
+  });
+  hits.sort((a,b)=>a.dist-b.dist);
+
+  const tt=document.getElementById('tooltip');
+  if(hits.length){
+    const p=PARTS[hits[0].idx];
+    document.getElementById('tt-name').textContent=`Part ${p.id} — ${p.name}`;
+    document.getElementById('tt-desc').textContent=p.mat+' · '+p.dims;
+    tt.style.display='block';
+    tt.style.left=(e.clientX-rect.left+14)+'px';
+    tt.style.top=(e.clientY-rect.top-10)+'px';
+  } else {
+    tt.style.display='none';
+  }
+}
+
+function onMouseClick(e){
+  const rect=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hits=[];
+  meshes.forEach((m,i)=>{
+    m.traverse(child=>{
+      if(child.isMesh){
+        const res=raycaster.intersectObject(child);
+        if(res.length)hits.push({idx:i,dist:res[0].distance});
+      }
+    });
+  });
+  hits.sort((a,b)=>a.dist-b.dist);
+  if(hits.length)selectPart(hits[0].idx);
+}
+
+function toggleRotate(){
+  autoRotate=!autoRotate;
+  document.getElementById('btn-rotate').classList.toggle('active',autoRotate);
+  document.getElementById('btn-norotate').classList.toggle('active',!autoRotate);
+}
+
+function resetCamera(){
+  orbitTheta=Math.PI/4;orbitPhi=Math.PI/3.5;orbitRadius=500;
+  orbitTarget.set(0,60,0);
+  updateCamera();
+}
+
+function screenshotHint(){
+  alert('Right-click the 3D view → "Save image as..." to export PNG.\n\nFor high-res export, open browser DevTools → right-click canvas → "Capture screenshot".');
+}
+
+function onResize(){
+  const c=document.getElementById('canvas-container');
+  camera.aspect=c.clientWidth/c.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(c.clientWidth,c.clientHeight);
+}
+
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta();
+
+  if(autoRotate&&!isDragging){
+    orbitTheta+=dt*0.25;
+    updateCamera();
+  }
+
+  if(animating){
+    animProgress=Math.min(1,animProgress+dt*2);
+    const t=1-Math.pow(1-animProgress,3);
+    meshes.forEach((m,i)=>{
+      m.position.lerpVectors(animFrom[i],animTo[i],t);
+    });
+    if(animProgress>=1)animating=false;
+  }
+
+  renderer.render(scene,camera);
+}
+
+init();
+</script>
+</body>
+</html>
